@@ -27,7 +27,7 @@ pub struct MqttSmarthome {
     last_will_topic: String,
     subscriptions: Arc<RwLock<subscriptions::Subscriptions>>,
     #[expect(clippy::type_complexity)]
-    watchers: Arc<RwLock<Vec<Watcher<Sender<(String, String)>>>>>,
+    watchers: Arc<RwLock<Vec<Watcher<Sender<(String, HistoryEntry)>>>>>,
 }
 
 impl MqttSmarthome {
@@ -129,7 +129,7 @@ impl MqttSmarthome {
         filter: &str,
         allow_retained: bool,
         buffer: usize,
-    ) -> Receiver<(String, String)> {
+    ) -> Receiver<(String, HistoryEntry)> {
         let (sender, receiver) = channel(buffer);
         let watcher = Watcher::new(filter, allow_retained, sender);
         self.watchers.write().await.push(watcher);
@@ -253,13 +253,15 @@ async fn handle_eventloop(smarthome: &MqttSmarthome, mut eventloop: EventLoop) {
                 let time = SystemTime::now();
                 if let Ok(payload) = String::from_utf8(publish.payload.into()) {
                     *smarthome.last_received.write().await = Some(time);
-                    smarthome.history.write().await.insert(
-                        publish.topic.clone(),
-                        HistoryEntry::new(time, payload.clone()),
-                    );
+                    let entry = HistoryEntry::new(time, payload);
+                    smarthome
+                        .history
+                        .write()
+                        .await
+                        .insert(publish.topic.clone(), entry.clone());
                     for watcher in smarthome.watchers.read().await.iter() {
                         if let Some(sender) = watcher.matching(&publish.topic, publish.retain) {
-                            match sender.try_send((publish.topic.clone(), payload.clone())) {
+                            match sender.try_send((publish.topic.clone(), entry.clone())) {
                                 Ok(()) => {}
                                 Err(TrySendError::Closed((topic, _))) => panic!(
                                     "MQTT watch receiver closed. Filter: {} Topic: {topic}",

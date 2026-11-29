@@ -35,6 +35,11 @@ impl HistoryEntry {
     pub const fn payload(&self) -> &str {
         &self.payload
     }
+
+    #[must_use]
+    pub fn into_payload(self) -> Box<str> {
+        self.payload
+    }
 }
 
 #[cfg(test)]
