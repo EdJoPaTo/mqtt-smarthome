@@ -7,18 +7,32 @@ use crate::payload;
 #[must_use]
 pub struct HistoryEntry {
     time: SystemTime,
+    retained: bool,
     payload: Box<str>,
 }
 
 impl HistoryEntry {
-    pub(crate) fn new<P: Into<Box<str>>>(time: SystemTime, payload: P) -> Self {
-        let payload = payload.into();
-        Self { time, payload }
+    pub(crate) fn new<P: Into<Box<str>>>(time: SystemTime, retained: bool, payload: P) -> Self {
+        Self {
+            time,
+            retained,
+            payload: payload.into(),
+        }
+    }
+
+    #[must_use]
+    pub const fn time(&self) -> &SystemTime {
+        &self.time
     }
 
     #[must_use]
     pub fn ago(&self) -> Duration {
         self.time.elapsed().unwrap_or_default()
+    }
+
+    #[must_use]
+    pub const fn retained(&self) -> bool {
+        self.retained
     }
 
     #[must_use]
@@ -50,6 +64,7 @@ mod tests {
     fn entry<P: Into<Box<str>>>(payload: P) -> HistoryEntry {
         HistoryEntry {
             time: SystemTime::now(),
+            retained: false,
             payload: payload.into(),
         }
     }

@@ -199,7 +199,7 @@ impl MqttSmarthome {
         self.history
             .write()
             .await
-            .insert(topic, HistoryEntry::new(time, payload));
+            .insert(topic, HistoryEntry::new(time, false, payload));
     }
 
     /// Handle the MQTT eventloop.
@@ -253,7 +253,7 @@ async fn handle_eventloop(smarthome: &MqttSmarthome, mut eventloop: EventLoop) {
                 let time = SystemTime::now();
                 if let Ok(payload) = String::from_utf8(publish.payload.into()) {
                     *smarthome.last_received.write().await = Some(time);
-                    let entry = HistoryEntry::new(time, payload);
+                    let entry = HistoryEntry::new(time, publish.retain, payload);
                     smarthome
                         .history
                         .write()
