@@ -254,11 +254,18 @@ async fn handle_eventloop(smarthome: &MqttSmarthome, mut eventloop: EventLoop) {
                 if let Ok(payload) = String::from_utf8(publish.payload.into()) {
                     *smarthome.last_received.write().await = Some(time);
                     let entry = HistoryEntry::new(time, publish.retain, payload);
-                    smarthome
-                        .history
-                        .write()
-                        .await
-                        .insert(publish.topic.clone(), entry.clone());
+                    {
+                        let mut history = smarthome.history.write().await;
+                        let retained_and_same_payload = publish.retain
+                            && history
+                                .get(&publish.topic)
+                                .is_some_and(|last| last.payload() == entry.payload());
+                        if retained_and_same_payload {
+                            // Its likely just a short disconnect from the server
+                            continue;
+                        }
+                        history.insert(publish.topic.clone(), entry.clone());
+                    }
                     for watcher in smarthome.watchers.read().await.iter() {
                         if let Some(sender) = watcher.matching(&publish.topic, publish.retain) {
                             match sender.try_send((publish.topic.clone(), entry.clone())) {
